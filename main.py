@@ -19,24 +19,46 @@ LINE = (
 )
 
 
+def gate_errors(text):
+    """Return a list of gate violations for text (empty list = passes).
+
+    Each rule of the bounty gate maps to one named problem so a failing
+    entry says exactly which rule it broke instead of a bare False.
+    """
+    problems = []
+    if not text or not text.strip():
+        problems.append("entry is empty or whitespace-only")
+    if "\n" in text or "\r" in text:
+        problems.append("entry must be a single line")
+    if not 1 <= len(text) <= MAX_CHARS:
+        problems.append(f"entry must be 1..{MAX_CHARS} characters, got {len(text)}")
+    return problems
+
+
 def validate(text):
     """Return True when text passes the entry gate."""
-    if not text or not text.strip():
-        return False
-    if "\n" in text or "\r" in text:
-        return False
-    return 1 <= len(text) <= MAX_CHARS
+    return not gate_errors(text)
+
+
+def write_entry(text, path):
+    """Write text to path, creating the parent directory if needed.
+
+    Returns the number of characters written.
+    """
+    out_dir = os.path.dirname(path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text)
+    return len(text)
 
 
 def main():
-    if not validate(LINE):
-        raise SystemExit("entry line fails the gate; not writing anything")
-    out_dir = os.path.dirname(OUTPUT_PATH)
-    if out_dir:
-        os.makedirs(out_dir, exist_ok=True)
-    with open(OUTPUT_PATH, "w", encoding="utf-8") as fh:
-        fh.write(LINE)
-    print(f"wrote {len(LINE)} chars to {OUTPUT_PATH}")
+    problems = gate_errors(LINE)
+    if problems:
+        raise SystemExit("entry line fails the gate: " + "; ".join(problems))
+    written = write_entry(LINE, OUTPUT_PATH)
+    print(f"wrote {written} chars to {OUTPUT_PATH}")
 
 
 if __name__ == "__main__":
